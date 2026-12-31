@@ -1,0 +1,4 @@
+# Rubbish bundle patch: insert its host row into the profile.
+- insert:
+    - id: rubbish
+      name: dsh-rubbish

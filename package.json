@@ -1,0 +1,56 @@
+{
+  "name": "dsh-rubbish",
+  "version": "0.1.0",
+  "description": "Rubbish — a 15-day recycle bin for DeepSeek Harness conversations.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlsylR/dsh-rubbish.git"
+  },
+  "homepage": "https://github.com/AlsylR/dsh-rubbish#readme",
+  "bugs": {
+    "url": "https://github.com/AlsylR/dsh-rubbish/issues"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "check": "node --check lib/index.js && node --check lib/client.js"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "recycle-bin",
+    "trash"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": ">=0.4.0-rc.2 <0.5.0"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "files": [
+    "lib",
+    "src",
+    "scripts",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ]
+}
