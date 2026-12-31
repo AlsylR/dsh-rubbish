@@ -24,35 +24,33 @@ git push -u origin main
 
 ## 3. 发布到 npm（让别人只输 `dsh-rubbish` 就能装）
 
-`dsh-rubbish` 这个包名在 2026-12-31 查 npm registry 时是空闲的（404），发布前再确认一次。若被占用，改成带 scope 的包名（如 `@AlsylR/dsh-rubbish`），同时把 `package.json` 的 `name` 和 `cordis.patch.yml` 里的 `name:` 一起改掉。
+`dsh-rubbish` 已在 2026-12-31 首发 `0.1.0`（npm latest）；后续版本继续用同一包名并提升 `package.json` 的 `version`。若换名/被占用，改成带 scope 的包名（如 `@AlsylR/dsh-rubbish`），同时改 `package.json` 的 `name` 和 `cordis.patch.yml` 里的 `name:`。
 
-先登录 npm：
+这个账号开了 2FA：普通 `npm login`/`pnpm login` 的登录凭据直接 `publish` 会 403（`Two-factor authentication or granular access token with bypass 2fa enabled is required...`）。做法：
 
-```powershell
-npm login
-# 若本机没有 npm：先安装 Node.js（自带 npm），或使用你已配置好的 npm/pnpm 发布。
-```
-
-确认打包内容（可选）：
+1. npmjs.com 登录后打开 `https://www.npmjs.com/settings/always05201/tokens` → **Generate New Token → Granular Access Token**。
+2. 名称自取；权限 **Read and write**，Packages and scopes 选 **All packages**；勾选 **Bypass two-factor authentication (2FA)**；生成并复制 token（只给这一次发布用）。
+3. 在本机仓库目录配置并发布（把 `<node>`、`<pnpm.mjs>` 换成内置 node 与 pnpm 路径；token 不要写进仓库或聊天）：
 
 ```powershell
-npm pack --dry-run
+& <node> <pnpm.mjs> config set //registry.npmjs.org/:_authToken "<token>"
+& <node> <pnpm.mjs> publish --access public --no-git-checks
 ```
 
-发布（在 main 上、工作区干净时）：
+4. 发完吊销：npm 网页 Access Tokens 里删掉该 token；本机执行 `pnpm config delete //registry.npmjs.org/:_authToken`。
 
-```powershell
-npm publish --access public
-```
+**分阶段发布（staged publishing）的坑：** npm 现在会把新版本先放进暂存区；`publish` 显示 Published 不等于已上线。registry 会先生成 `0.0.0-stage` 占位版本（`latest` 暂时指向它），真实版本如 `0.1.0` 在 Versions 页显示 Validating，等自动校验完成后 `latest` 才切到真实版本（本次约等几十秒）。校验期间 Staged Packages 页和 `pnpm stage list` 可能显示为空；不要重复 publish（409 `Cannot publish over previously staged version` 只说明已经暂存过）。如进入人工审核，要在 Staged Packages 里用 2FA 批准。最终以 `https://registry.npmjs.org/dsh-rubbish` 的 `dist-tags.latest` 和 `versions` 为准：`latest` 是目标版本才算上线。
 
 ## 4. 打标签、发 GitHub Release
 
+发布成功后用新版本号打 tag：
+
 ```powershell
-git tag v0.1.0
-git push origin v0.1.0
+git tag v<version>   # 如 v0.1.1
+git push origin v<version>
 ```
 
-在 GitHub 仓库的 Releases 里用这个 tag 建一个 Release，附上简短说明（首次发布：会话菜单删除→Rubbish，15 天自动清除，支持还原/彻底删除）。
+在 GitHub 仓库的 Releases 里用该 tag 建 Release，附上简短说明。`v0.1.0` 的 tag 已推送；首个 GitHub Release 尚未创建。
 
 ## 5. 装到 DSH 验证一次“用户路径”
 
@@ -70,10 +68,10 @@ git push origin v0.1.0
 
 ## 发布前检查
 
-- [ ] `package.json` 里 `private` 已删除，`name` 是最终包名
-- [ ] `repository`/`homepage`/`bugs` 已填真实地址
+- [ ] `package.json` 的 `version` 已提升，`private` 已删除，`name` 是最终包名
+- [ ] `repository`/`homepage`/`bugs` 指向真实地址
 - [ ] `lib/client.js` 已按 `src/client.js` 重新构建并入库
 - [ ] 仓库内没有本机路径、密钥、个人会话数据
-- [ ] README 的安装命令里的 `AlsylR` 已替换
-- [ ] `npm publish --access public` 成功
+- [ ] npm registry 的 `dist-tags.latest` 已是目标版本（不是 `0.0.0-stage`）
+- [ ] 临时发布 token 已吊销，本机 authToken 配置已删除
 - [ ] 干净 profile 安装验证通过
