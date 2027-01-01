@@ -45,7 +45,7 @@ $j.versions.PSObject.Properties.Name
 5. 在 GitHub Releases 里用同一个 tag 建 Release，附简短说明。
 6. 干净目录验证安装：`pnpm add dsh-rubbish@<version>`；或 DSH 插件页安装 `dsh-rubbish`，走一次删除→还原→彻底删除。
 
-## Trusted Publisher 配置（已配好；换仓库或 fork 才需重做）
+## Trusted Publisher 配置（首次发布前必须保存；换仓库或 fork 需重做）
 
 npmjs.com → 包 `dsh-rubbish` → **Settings → Trusted Publisher → GitHub Actions**：
 
@@ -56,6 +56,8 @@ npmjs.com → 包 `dsh-rubbish` → **Settings → Trusted Publisher → GitHub 
 - Allowed actions：只勾 **Allow npm publish**（`npm stage publish` 始终允许；`npm dist-tag` 不需要）
 
 保存后提供方和必填字段不能改，要换只能删了重建。npm 保存时不校验，写错会在首次发布时失败。前提：GitHub-hosted runner、`id-token: write`、Node ≥ 22.14 且 npm ≥ 11.5.1（workflow 用 Node 24，不需要 `--provenance`）。
+
+只有 npm 上已保存这条连接，推 tag 触发的 workflow 才能发布成功；没保存时会在 `npm publish` 步骤因 OIDC 未授权失败。
 
 ## 紧急备用：手动发布（只在 Trusted Publishing 不可用时）
 
