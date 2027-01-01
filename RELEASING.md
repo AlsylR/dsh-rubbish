@@ -1,77 +1,84 @@
 # 发布清单（维护者）
 
-把 Rubbish 发到 GitHub 并让其他 DSH 用户一条命令/在插件页就能装，按这个顺序做。需要本机登录 GitHub（HTTPS + PAT，或 SSH）；npm 发布需要 npm 账号。
+发布走 GitHub Actions 的 **npm Trusted Publishing**（OIDC）：推版本 tag 自动发 npm，不需要也不保存任何 npm token / GitHub secret。仓库：<https://github.com/AlsylR/dsh-rubbish>。
 
-## 1. GitHub 仓库
+## 发布前
 
-公开仓库已建：<https://github.com/AlsylR/dsh-rubbish>（2026-12-31）。首次推送在本目录执行：
+1. 改代码并测试；改了 `src/client.js` 就运行 `node scripts/build-client.mjs`，把重新生成的 `lib/client.js` 一起提交（CI 和发布 workflow 都会检查两者一致）。
+2. 提升 `package.json` 的 `version`（如 `0.1.2`）；`private` 不能有，`repository` / `homepage` / `bugs` 指向 `AlsylR/dsh-rubbish`。
+3. 确认提交里没有本机路径、密钥、个人会话数据或临时文件。
+
+## 发布
+
+1. 提交并推 `main`：
 
 ```powershell
-git init -b main
-git config user.name "AlsylR"
-git config user.email "363081031+AlsylR@users.noreply.github.com"
-git add .
-git commit -m "feat: Rubbish recycle bin plugin for DSH"
-git remote add origin https://github.com/AlsylR/dsh-rubbish.git
-git push -u origin main
+git add -A
+git commit -m "feat: ..."
+git push origin main
 ```
 
-推送时按 Git 提示登录（或提前配好 PAT/SSH）。不要把 token 写进任何文件。
+2. 推版本 tag（`v` + `package.json` 的 `version`，如 `0.1.2` → `v0.1.2`）：
 
-## 2. 仓库元数据
+```powershell
+git tag v0.1.2
+git push origin v0.1.2
+```
 
-`package.json` 已含 `repository` / `homepage` / `bugs` 指向 `AlsylR/dsh-rubbish`。如果换仓库或 fork 成自己的名字，同步改这三处和 README 里的 Git 地址。
+推送 tag 会触发 `.github/workflows/publish.yml`（Actions 里的 **Publish to npm**）：
 
-## 3. 发布到 npm（让别人只输 `dsh-rubbish` 就能装）
+- 校验 tag 与 `package.json` 版本一致；
+- 重建并校验 `lib/client.js` 无差异，`node --check` 宿主与客户端；
+- `npm publish`：npm CLI 用 GitHub OIDC（`id-token: write`）换一次性发布凭据，自动生成 provenance；workflow 里没有 `NODE_AUTH_TOKEN`，仓库也没有 npm secret。
 
-`dsh-rubbish` 已在 2026-12-31 首发 `0.1.0`（npm latest）；后续版本继续用同一包名并提升 `package.json` 的 `version`。若换名/被占用，改成带 scope 的包名（如 `@AlsylR/dsh-rubbish`），同时改 `package.json` 的 `name` 和 `cordis.patch.yml` 里的 `name:`。
+3. 在仓库 Actions 确认 **Publish to npm** 成功。不要为已成功的版本重复推 tag / 重跑发布：registry 已有该版本会失败，也不要用同一 tag 重新发新版（版本号必须提升）。
+4. 等 registry 生效并核对：
 
-这个账号开了 2FA：普通 `npm login`/`pnpm login` 的登录凭据直接 `publish` 会 403（`Two-factor authentication or granular access token with bypass 2fa enabled is required...`）。做法：
+```powershell
+$j = (Invoke-WebRequest ('https://registry.npmjs.org/dsh-rubbish?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())).Content | ConvertFrom-Json
+$j.'dist-tags'.latest
+$j.versions.PSObject.Properties.Name
+```
 
-1. npmjs.com 登录后打开 `https://www.npmjs.com/settings/always05201/tokens` → **Generate New Token → Granular Access Token**。
-2. 名称自取；权限 **Read and write**，Packages and scopes 选 **All packages**；勾选 **Bypass two-factor authentication (2FA)**；生成并复制 token（只给这一次发布用）。
-3. 在本机仓库目录配置并发布（把 `<node>`、`<pnpm.mjs>` 换成内置 node 与 pnpm 路径；token 不要写进仓库或聊天）：
+`latest` 切到新版本才算上线。分阶段发布校验期间 npm 网页的 Versions 页显示 Validating，`latest` 仍是旧版本；`0.0.0-stage` 是 npm 自动生成的占位版，不是真实版本。校验一般几十秒到几分钟；如进入人工审核，在 npm 的 Staged Packages 页按 2FA 批准。期间不要重复发布（409 `Cannot publish over previously staged version` 只说明已经暂存过）。
+
+5. 在 GitHub Releases 里用同一个 tag 建 Release，附简短说明。
+6. 干净目录验证安装：`pnpm add dsh-rubbish@<version>`；或 DSH 插件页安装 `dsh-rubbish`，走一次删除→还原→彻底删除。
+
+## Trusted Publisher 配置（已配好；换仓库或 fork 才需重做）
+
+npmjs.com → 包 `dsh-rubbish` → **Settings → Trusted Publisher → GitHub Actions**：
+
+- Organization or user：`AlsylR`
+- Repository：`dsh-rubbish`
+- Workflow filename：`publish.yml`（只填文件名，必须与 `.github/workflows/publish.yml` 完全一致）
+- Environment name：留空
+- Allowed actions：只勾 **Allow npm publish**（`npm stage publish` 始终允许；`npm dist-tag` 不需要）
+
+保存后提供方和必填字段不能改，要换只能删了重建。npm 保存时不校验，写错会在首次发布时失败。前提：GitHub-hosted runner、`id-token: write`、Node ≥ 22.14 且 npm ≥ 11.5.1（workflow 用 Node 24，不需要 `--provenance`）。
+
+## 紧急备用：手动发布（只在 Trusted Publishing 不可用时）
+
+账号开了 2FA，`pnpm login` 的普通凭据直接 `publish` 会 403。在 npm 网页 Access Tokens 生成临时的 Granular Access Token（Read and write、All packages、勾选 Bypass 2FA、短期有效），本机配置后发布：
 
 ```powershell
 & <node> <pnpm.mjs> config set //registry.npmjs.org/:_authToken "<token>"
 & <node> <pnpm.mjs> publish --access public --no-git-checks
 ```
 
-4. 发完吊销：npm 网页 Access Tokens 里删掉该 token；本机执行 `pnpm config delete //registry.npmjs.org/:_authToken`。
+发完立刻在网页吊销该 token，并执行 `pnpm config delete //registry.npmjs.org/:_authToken`。token 不进仓库、不进聊天。正常发版不要走这条路。
 
-**分阶段发布（staged publishing）的坑：** npm 现在会把新版本先放进暂存区；`publish` 显示 Published 不等于已上线。registry 会先生成 `0.0.0-stage` 占位版本（`latest` 暂时指向它），真实版本如 `0.1.0` 在 Versions 页显示 Validating，等自动校验完成后 `latest` 才切到真实版本（本次约等几十秒）。校验期间 Staged Packages 页和 `pnpm stage list` 可能显示为空；不要重复 publish（409 `Cannot publish over previously staged version` 只说明已经暂存过）。如进入人工审核，要在 Staged Packages 里用 2FA 批准。最终以 `https://registry.npmjs.org/dsh-rubbish` 的 `dist-tags.latest` 和 `versions` 为准：`latest` 是目标版本才算上线。
-
-## 4. 打标签、发 GitHub Release
-
-发布成功后用新版本号打 tag：
-
-```powershell
-git tag v<version>   # 如 v0.1.1
-git push origin v<version>
-```
-
-在 GitHub 仓库的 Releases 里用该 tag 建 Release，附上简短说明。
-
-## 5. 装到 DSH 验证一次“用户路径”
-
-在一个干净的 DSH profile（或先卸载本机旧版本）里按 README 的安装方式安装一次，确认：
-
-- Plugins 页能看到并启用 `dsh-rubbish`；
-- 重启/重开窗口后会话菜单出现带垃圾桶图标的「删除」；
-- 删除→Rubbish 页面→还原→再次删除→彻底删除→重启补清都正常。
-
-## 6. 让插件可被发现的后续动作
+## 让插件更容易被发现
 
 - GitHub 仓库 Topics 建议：`deepseek-harness`、`dsh-plugin`、`dsh`、`recycle-bin`。
-- 想进 DSH 的插件索引/市场（如果有）再按对应索引格式提交；本仓库当前只保证 GitHub + npm 两种安装方式。
-- 每次改 `src/client.js` 都要 `node scripts/build-client.mjs`，把重新生成的 `lib/client.js` 一起提交；CI 会检查两者一致。
+- 想进 DSH 插件索引/市场（如果有），按对应索引格式提交；本仓库只保证 GitHub + npm 两种安装方式。
 
 ## 发布前检查
 
-- [ ] `package.json` 的 `version` 已提升，`private` 已删除，`name` 是最终包名
-- [ ] `repository`/`homepage`/`bugs` 指向真实地址
+- [ ] `package.json` 的 `version` 已提升，且与要推的 tag（`v<version>`）一致
 - [ ] `lib/client.js` 已按 `src/client.js` 重新构建并入库
-- [ ] 仓库内没有本机路径、密钥、个人会话数据
+- [ ] 仓库内没有本机路径、密钥、npm token、个人会话数据
+- [ ] 推送 tag 后 Actions 的 **Publish to npm** 成功
 - [ ] npm registry 的 `dist-tags.latest` 已是目标版本（不是 `0.0.0-stage`）
-- [ ] 临时发布 token 已吊销，本机 authToken 配置已删除
-- [ ] 干净 profile 安装验证通过
+- [ ] 仓库和本机没有残留的 npm 发布 token / secret
+- [ ] 干净目录安装验证通过
