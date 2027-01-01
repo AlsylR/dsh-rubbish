@@ -50,7 +50,7 @@ git tag v<version>   # 如 v0.1.1
 git push origin v<version>
 ```
 
-在 GitHub 仓库的 Releases 里用该 tag 建 Release，附上简短说明。`v0.1.0` 的 tag 已推送；首个 GitHub Release 尚未创建。
+在 GitHub 仓库的 Releases 里用该 tag 建 Release，附上简短说明。
 
 ## 5. 装到 DSH 验证一次“用户路径”
 

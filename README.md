@@ -11,8 +11,8 @@ A recycle bin for **DeepSeek Harness (DSH)** conversations. Delete a conversatio
 - **Delete → Rubbish** in every session context menu, with a trash-can icon.
 - **Rubbish page** in the sidebar with a live count badge.
 - Each row shows the conversation title, deletion time, remaining days and expiry time.
-- **Restore** puts the conversation back in the sidebar.
-- **Delete permanently** with a confirmation dialog.
+- **Restore** puts the conversation back in the sidebar. Both restore and permanent delete ask for confirmation first; restore is green, delete is red.
+- **Batch actions:** click **批量选择** (Batch select) to show checkboxes with **全选** / **取消全选** (select all / clear), **还原所选** (restore selected) and **彻底删除所选** (delete selected permanently). Both actions show a confirmation with the count and titles. One failed item does not stop the rest; the result reports how many succeeded, are still held by DSH, or failed.
 - **Automatic purge after 15 days**: the host runs a catch-up sweep 2 seconds after startup and then checks hourly. If DSH was closed at the deadline, cleanup happens at the next start.
 - **Fully local**: no network requests, no telemetry, no runtime dependencies.
 
@@ -45,7 +45,7 @@ Requirements: DSH desktop or web profile (`0.4.0-rc.2` tested) with the default 
 
 ### From npm (recommended)
 
-Once the package is published, either:
+Install from npm either:
 
 - Open **Plugins** in DSH, use the install/add-bundle action and enter `dsh-rubbish`; or
 - Install from a terminal, add it to the profile bundles, then restart DSH or reopen the window:
@@ -71,7 +71,7 @@ Restart DSH or reopen the window after installing so the client bundle is loaded
 
 1. Right-click a conversation in the sidebar and choose **删除** (Delete).
 2. The conversation disappears from the normal list and appears under **Rubbish** in the sidebar.
-3. Open Rubbish to **还原** (restore) or **彻底删除** (delete permanently).
+3. Open Rubbish to **还原** (restore) or **彻底删除** (delete permanently); each asks for confirmation. For several conversations at once, click **批量选择**, tick the rows (or **全选**), then use **还原所选** or **彻底删除所选**.
 
 The current conversation can be moved to Rubbish as well; the main view clears afterwards.
 
